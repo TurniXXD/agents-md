@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# agents-md: install and maintain the agents-md toolkit for Claude Code,
+# Codex, and Pi, plus read-only workflow helpers. See README.md.
+
+set -u
+
+# Resolve this script through symlinks (e.g. ~/.local/bin/agents-md).
+self_dir() {
+  local target="$0" link
+  while [ -L "$target" ]; do
+    link=$(readlink "$target")
+    case "$link" in
+      /*) target="$link" ;;
+      *) target="$(dirname "$target")/$link" ;;
+    esac
+  done
+  cd -P "$(dirname "$target")" && pwd
+}
+TOOLKIT_ROOT=$(cd -P "$(self_dir)/.." && pwd)
+
+# shellcheck source=../lib/common.sh
+. "$TOOLKIT_ROOT/lib/common.sh"
+# shellcheck source=../lib/targets.sh
+. "$TOOLKIT_ROOT/lib/targets.sh"
+# shellcheck source=../lib/install.sh
+. "$TOOLKIT_ROOT/lib/install.sh"
+# shellcheck source=../lib/snapshot.sh
+. "$TOOLKIT_ROOT/lib/snapshot.sh"
+
+usage() {
+  cat <<'USAGE'
+Usage: agents-md <command> [options]
+
+Install and maintain shared skills and commands for Claude Code, Codex, and Pi.
+
+Commands:
+  install       Install skills and commands for the selected runtimes
+  update        Re-sync an existing installation (adds new items, refreshes copies,
+                prunes items removed from the toolkit)
+  status        Show toolkit-managed files and whether they drifted
+  uninstall     Remove toolkit-managed files; user files are never touched
+  list          List available skills and commands
+  snapshot      Read-only repository and workflow state (branch, changes,
+                worktree, possible secrets, PLAN/TODO/HANDOFF/DEPLOY)
+  todo-lint     Validate a TODO.md file (default ./TODO.md)
+  help          Show this help
+
+Options:
+  --global            Target user-level runtime directories (default)
+  --project <dir>     Target a project directory instead
+  --runtime <list>    Comma-separated: claude, codex, pi, or all (default: all)
+  --only <list>       Limit to named skills or commands; a command pulls in its skill
+  --mode <mode>       link (default for --global) or copy (default for --project)
+  --dry-run           Print the actions without changing anything
+  --force             Back up and replace conflicting or modified files
+  --json              JSON output for status, list, and snapshot
+  -h, --help          Show this help
+
+Exit codes:
+  0 success   1 error, drift, or lint problems   2 usage error
+  3 finished, but conflicts were skipped or modified files kept
+
+Examples:
+  agents-md install --dry-run
+  agents-md install --runtime claude,pi
+  agents-md install --project . --runtime codex --only planning,do-todo
+  agents-md status --json
+  agents-md uninstall --runtime codex
+USAGE
+}
+
+COMMAND="${1:-help}"
+[ $# -gt 0 ] && shift
+
+SCOPE=global
+PROJECT_DIR=""
+RUNTIMES="claude codex pi"
+RUNTIMES_SET=0
+ONLY=""
+MODE=""
+MODE_SET=0
+DRY_RUN=0
+FORCE=0
+JSON=0
+ARGS=""
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --global) SCOPE=global ;;
+    --project)
+      [ $# -ge 2 ] || usage_error "--project needs a directory"
+      SCOPE=project
+      PROJECT_DIR="$2"
+      shift
+      ;;
+    --runtime)
+      [ $# -ge 2 ] || usage_error "--runtime needs a value"
+      RUNTIMES_SET=1
+      RUNTIMES=""
+      for rt in $(split_list "$2"); do
+        case "$rt" in
+          all) RUNTIMES="claude codex pi" ;;
+          claude | codex | pi) RUNTIMES="$RUNTIMES $rt" ;;
+          *) usage_error "unknown runtime '$rt' (use claude, codex, pi, or all)" ;;
+        esac
+      done
+      # shellcheck disable=SC2086 # intentional split of a space-separated list
+      RUNTIMES=$(printf '%s\n' $RUNTIMES | awk '!seen[$0]++' | tr '\n' ' ')
+      [ -n "${RUNTIMES// /}" ] || usage_error "--runtime needs at least one runtime"
+      shift
+      ;;
+    --only)
+      [ $# -ge 2 ] || usage_error "--only needs a value"
+      ONLY=$(split_list "$2" | tr '\n' ' ')
+      shift
+      ;;
+    --mode)
+      [ $# -ge 2 ] || usage_error "--mode needs link or copy"
+      case "$2" in link | copy) MODE="$2"; MODE_SET=1 ;; *) usage_error "unknown mode '$2' (use link or copy)" ;; esac
+      shift
+      ;;
+    --dry-run | -n) DRY_RUN=1 ;;
+    --force) FORCE=1 ;;
+    --json) JSON=1 ;;
+    -h | --help) usage; exit 0 ;;
+    --) shift; ARGS="$*"; break ;;
+    -*) usage_error "unknown option '$1'" ;;
+    *) ARGS="${ARGS:+$ARGS }$1" ;;
+  esac
+  shift
+done
+
+if [ "$SCOPE" = project ]; then
+  [ -d "$PROJECT_DIR" ] || usage_error "project directory '$PROJECT_DIR' does not exist"
+  PROJECT_DIR=$(cd -P "$PROJECT_DIR" && pwd)
+fi
+[ -n "$MODE" ] || { if [ "$SCOPE" = project ]; then MODE='copy'; else MODE='link'; fi; }
+STATE_SCOPE="$SCOPE"
+STATE_DIR=$(state_dir_for "$SCOPE" "$PROJECT_DIR")
+MANIFEST="$STATE_DIR/manifest.tsv"
+
+validate_only() {
+  local name
+  for name in $ONLY; do
+    [ -d "$TOOLKIT_ROOT/skills/$name" ] || [ -f "$TOOLKIT_ROOT/commands/$name.md" ] ||
+      usage_error "unknown skill or command '$name' (see 'agents-md list')"
+  done
+}
+
+cmd_list() {
+  local name first=1 kind file
+  if [ "$JSON" = 1 ]; then printf '['; fi
+  for kind in skill command; do
+    for name in $(if [ "$kind" = skill ]; then available_skills; else available_commands; fi); do
+      if [ "$kind" = skill ]; then file="$TOOLKIT_ROOT/skills/$name/SKILL.md"; else file="$TOOLKIT_ROOT/commands/$name.md"; fi
+      if [ "$JSON" = 1 ]; then
+        [ "$first" = 1 ] || printf ','
+        first=0
+        printf '{"kind":%s,"name":%s,"description":%s}' "$(json_str "$kind")" "$(json_str "$name")" \
+          "$(json_str "$(frontmatter_field "$file" description)")"
+      else
+        printf '%-8s %-16s %s\n' "$kind" "$name" "$(frontmatter_field "$file" description | cut -c 1-90)"
+      fi
+    done
+  done
+  if [ "$JSON" = 1 ]; then printf ']\n'; fi
+}
+
+cmd_todo_lint() {
+  local file="${ARGS:-TODO.md}"
+  [ -f "$file" ] || die "file not found: $file"
+  awk -v mode=lint -f "$TOOLKIT_ROOT/lib/todo-lint.awk" "$file" || return 1
+  printf '%s: ok\n' "$file"
+}
+
+case "$COMMAND" in
+  install) validate_only; cmd_install ;;
+  update) validate_only; cmd_update ;;
+  status) cmd_status ;;
+  uninstall) validate_only; cmd_uninstall ;;
+  list) cmd_list ;;
+  snapshot) cmd_snapshot ;;
+  todo-lint) cmd_todo_lint ;;
+  help | -h | --help) usage ;;
+  *) usage_error "unknown command '$COMMAND'" ;;
+esac
