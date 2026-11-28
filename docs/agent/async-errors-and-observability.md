@@ -9,6 +9,8 @@ Read this document for asynchronous UI, API failures, logging, or Sentry work.
 - Handle application errors centrally and log useful operational context.
 - Route unsuccessful API results through the shared error-response abstraction.
 - Expected client rejections are warnings; provider, configuration, and server failures are exceptions.
+- Report handled failures through the centralized API error helper and logger, not isolated `console.error` paths.
+- External requests have an explicit timeout, intentional cache behavior, and useful redacted error context.
 
 ## Sentry
 
@@ -24,4 +26,4 @@ When Sentry is enabled, use the complete centralized pattern in `boilerplate/sen
 
 Never attach form values, email addresses, request bodies, cookies, authorization headers, Turnstile tokens, signed referral values, secrets, or raw provider bodies.
 
-Use bounded operational metadata such as endpoint, status, error code, field names, provider status, and boolean configuration flags.
+Use bounded operational metadata such as endpoint, status, error code, field names, provider status, and boolean configuration flags. Redact provider response bodies and expose only safe, flat, named diagnostic fields.

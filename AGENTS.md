@@ -4,9 +4,10 @@ This repository is the shared starting point for generated projects. Each new pr
 
 ## Default contract
 
-- Use Next.js 16 with App Router, `proxy.ts`, pnpm, TypeScript, and Server Components by default.
-- Use SCSS modules and shared semantic SCSS tokens. Do not create plain CSS files.
-- Use Chakra UI primitives, Lucide icons, React Hook Form with Zod, next-auth, next-intl, and T3 Env. A project may deviate only through an explicit local override.
+- Read the nearest `AGENTS.md` before editing. Project-local instructions override this template where they intentionally differ.
+- Use Next.js 16 with App Router, `proxy.ts`, Node.js 22 or newer, the repository-pinned pnpm (`pnpm@11.6.0` for new projects), strict TypeScript, and Server Components by default.
+- Use Tailwind CSS v4 with semantic theme tokens, shadcn-style components, and Radix primitives for new projects. Preserve an existing project's styling stack unless a migration is authorized; do not mix SCSS and Tailwind conventions casually.
+- Use Lucide icons, React Hook Form with Zod, next-auth, next-intl, and T3 Env. A project may deviate only through an explicit local override.
 - Czech (`cs`) is the default locale. All user-facing text goes through translations.
 - Use Zustand only when component state is insufficient.
 - Use Playwright for E2E and visual tests, and Jest for unit tests.
@@ -15,11 +16,11 @@ This repository is the shared starting point for generated projects. Each new pr
 
 ## Read only what the task needs
 
-- Frontend structure, imports, components, primitives, naming, and localization: `docs/agent/frontend-and-structure.md`.
-- SCSS, responsive UI, forms, accessibility, motion, media, and 3D: `docs/agent/ui-styling-and-media.md`.
-- Backend decisions, privacy, API boundaries, validation, environments, and libraries: `docs/agent/backend-security-and-data.md`.
+- Frontend structure, imports, components, primitives, naming, types, localization, routes, and SEO: `docs/agent/frontend-and-structure.md`.
+- Tailwind, shadcn, Radix, CSS Modules, responsive UI, hover and pointer behavior, forms, accessibility, motion, media, and 3D: `docs/agent/ui-styling-and-media.md`.
+- Backend decisions, privacy, API routes, integrations, validation, environments, and libraries: `docs/agent/backend-security-and-data.md`.
 - Async behavior, errors, Sentry, and sensitive diagnostics: `docs/agent/async-errors-and-observability.md`.
-- Tests, visual regression, verification cadence, and completion criteria: `docs/agent/testing-and-done.md`.
+- Tests, visual regression, CI, dependencies, verification cadence, and completion criteria: `docs/agent/testing-and-done.md`.
 - Reusing files under `boilerplate`: `docs/agent/boilerplate-reuse.md`.
 - Long or tool-heavy Codex work: `docs/agent/codex-workflow.md`.
 - Multi-step lifecycle, persistent state files, and authorization boundaries: `docs/agent/workflows.md`.
@@ -47,7 +48,9 @@ Do not preload every reference. Open only the documents relevant to the requeste
 - Prioritize readability, consistency with the codebase, simplicity, and only then performance when needed.
 - Every async UI surface defines loading, empty, error, and populated states.
 - Preserve accessible names, labels, keyboard interaction, visible focus, mobile behavior, and low-power fallbacks.
-- Preserve unrelated changes and prefer the smallest coherent diff.
+- Preserve unrelated changes and prefer the smallest coherent diff. Avoid broad formatting churn outside the task.
+- When touching legacy code, move the touched boundary toward these rules instead of cloning the legacy pattern.
+- Do not change domains, deployment roots, production environment variables, DNS, or provider configuration unless the task explicitly authorizes it.
 
 ## Work discipline
 

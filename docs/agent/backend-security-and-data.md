@@ -26,10 +26,20 @@ Read this document for backend scope, API access, authentication, state, validat
 - Never call `fetch` directly inside React components.
 - Keep providers in integration modules and database access in repositories or isolated data modules.
 
+## API routes and integrations
+
+- Treat every API payload as untrusted. Validate and normalize it in a domain module before calling providers.
+- Keep anti-abuse controls such as Turnstile verification, honeypots, and rate limiting on public form endpoints.
+- Never trust referral identity, source paths, or attribution supplied directly by a browser.
+- Keep provider clients in `lib/integrations`; route handlers orchestrate them and translate failures into one shared API response contract.
+- Preserve CSP and security headers. A new external script, frame, image, or connection gets the narrowest corresponding CSP change.
+
 ## Environment and secrets
 
 - Validate environments at startup with T3 Env and Zod.
-- Keep public and private variables separate. Never ship secrets in client code.
+- Keep public and private variables separate. Never ship secrets in client code, and never give a server secret a public prefix.
+- Keep `.env` files out of Git; example files contain placeholders only.
+- Keep secrets out of build output, client bundles, test artifacts, logs, Sentry context, and command output.
 - Add every introduced variable to the relevant `.env.example`, including only variables the project uses.
 - Environment-contract changes update validation, examples, documentation, and affected deployment environments together.
 
