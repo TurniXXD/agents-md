@@ -1,6 +1,6 @@
 # Session checkpoint
 
-Use this before ending or compacting a long chat.
+Use this before compacting a long chat within the same session. To continue in another session, runtime, or machine, use the `session-handoff` skill and `templates/HANDOFF.md` instead.
 
 ```markdown
 # Objective

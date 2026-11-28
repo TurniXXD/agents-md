@@ -22,6 +22,18 @@ This repository is the shared starting point for generated projects. Each new pr
 - Tests, visual regression, verification cadence, and completion criteria: `docs/agent/testing-and-done.md`.
 - Reusing files under `boilerplate`: `docs/agent/boilerplate-reuse.md`.
 - Long or tool-heavy Codex work: `docs/agent/codex-workflow.md`.
+- Multi-step lifecycle, persistent state files, and authorization boundaries: `docs/agent/workflows.md`.
+
+## Workflow skills
+
+Load a skill only when its trigger applies. Small fixes need none of them.
+
+- Substantial or multi-session change, or turning an approved plan into tasks: `skills/planning`.
+- Committing session work: `skills/git-activity`. Never push or deploy as part of committing.
+- Stopping mid-task or resuming previous work: `skills/session-handoff`. Verify handoff claims against the repository.
+- Reviewing a diff or pull request: `skills/code-review`.
+- Assessing an unfamiliar or inherited repository: `skills/repository-audit`.
+- Releasing: `skills/deployment`, only on explicit request and only through the project's `DEPLOY.md`.
 
 Do not preload every reference. Open only the documents relevant to the requested behavior. When another repository references this template, resolve these paths under `https://github.com/TurniXXD/agents-md/blob/main/`.
 
